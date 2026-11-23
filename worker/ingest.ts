@@ -26,9 +26,14 @@ const UA = 'DhakaAir/1.0 (+https://air.baniamin.com)'
 const BACKFILL_PER_RUN = 2
 const BACKFILL_DAYS = 92
 const CHUNK = 500
+/** Give up on a slow upstream rather than hang the cron (or a visitor's request). */
+const FETCH_TIMEOUT_MS = 20_000
 
 async function getJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json' } })
+  const res = await fetch(url, {
+    headers: { 'user-agent': UA, accept: 'application/json' },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  })
   const body = await res.json().catch(() => null)
   if (!res.ok) {
     const reason = body && typeof body === 'object' && 'reason' in body ? (body as { reason: string }).reason : res.statusText

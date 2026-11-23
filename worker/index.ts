@@ -16,6 +16,7 @@ import {
   sunBetween,
 } from './db'
 import { ingest } from './ingest'
+import { freshStation } from './lib/station'
 
 type AppEnv = { Bindings: Env }
 const app = new Hono<AppEnv>()
@@ -62,8 +63,14 @@ async function ensureFresh(env: Env): Promise<void> {
   const lock = Number((await getMeta(env.DB, 'ingest_lock')) ?? 0)
   if (Date.now() - lock < 60_000) return
   await setMeta(env.DB, 'ingest_lock', String(Date.now()))
-  await ingest(env, { backfill: false })
+  // An upstream outage must not turn into a 500: serve whatever D1 already has.
+  try {
+    await ingest(env, { backfill: false })
+  } catch (e) {
+    console.error('inline ingest failed', e)
+  }
 }
+
 
 const areaParam = (c: Context<AppEnv>) => findArea(c.req.query('area'))?.id ?? DEFAULT_AREA
 
@@ -82,13 +89,13 @@ app.get('/api/dashboard', async (c) => {
       lastIngest(c.env.DB),
       getStation(c.env.DB),
     ])
-    return { area, now, updatedAt, hours, sun, grid, station }
+    return { area, now, updatedAt, hours, sun, grid, station: freshStation(station) }
   })
 })
 
 app.get('/api/history', async (c) => {
   const area = areaParam(c)
-  const days = Math.min(365, Math.max(1, Number(c.req.query('days')) || 30))
+  const days = Math.min(365, Math.max(1, Math.floor(Number(c.req.query('days'))) || 30))
   return cached(c, async (): Promise<HistoryPayload> => {
     const now = dhakaHourKey()
     const from = `${addDays(now.slice(0, 10), -(days - 1))}T00:00`
@@ -143,7 +150,7 @@ export default {
   fetch: app.fetch,
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(
-      ingest(env).then((r) => console.log('ingest', JSON.stringify(r))),
+      ingest(env).then((r) => (r.errors.length ? console.error : console.log)('ingest', JSON.stringify(r))),
     )
   },
 } satisfies ExportedHandler<Env>
