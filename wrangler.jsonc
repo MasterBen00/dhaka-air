@@ -28,7 +28,7 @@
     {
       "binding": "DB",
       "database_name": "dhaka-air-db",
-      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "database_id": "79a323e7-fe24-4a94-9edc-8de299e6df8d",
       "migrations_dir": "migrations"
     }
   ],
