@@ -1,0 +1,44 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dhaka-air",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  // Lets a bare `npx wrangler deploy` (e.g. Cloudflare's Git builds) work from a clean
+  // checkout: wrangler runs this first, so the SPA in dist/client always exists.
+  "build": { "command": "npm run build:only" },
+
+  // The Vue SPA. /api/* runs the Worker; every other path is a static asset,
+  // and unknown paths fall back to index.html for the router.
+  "assets": {
+    "directory": "./dist/client",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Pull Open-Meteo once an hour (10 min past, after the model's hourly update)
+  // and store it in D1. Visitors are served from D1 + the edge cache, never upstream.
+  "triggers": { "crons": ["10 * * * *"] },
+
+  // Hourly readings per area (history + forecast) and a little metadata.
+  // Run `npx wrangler d1 create dhaka-air-db` and paste the id below.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "dhaka-air-db",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "vars": {
+    "PUBLIC_URL": "https://air.baniamin.com"
+  },
+
+  // Optional secret (never in this file): WAQI_TOKEN, for the measured US Embassy
+  // station reading. Locally it comes from .dev.vars (see .dev.vars.example).
+
+  "routes": [{ "pattern": "air.baniamin.com", "custom_domain": true }]
+}

@@ -1,0 +1,3 @@
+# Optional. A free WAQI token (https://aqicn.org/data-platform/token/) adds the
+# measured US Embassy Dhaka station reading next to the modelled data.
+# WAQI_TOKEN=your-token
