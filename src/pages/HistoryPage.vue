@@ -17,15 +17,19 @@ const data = shallowRef<HistoryPayload | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
 
+let seq = 0
 async function load() {
+  // Switching area/range quickly must not let an older, slower response win.
+  const mine = ++seq
   loading.value = true
   error.value = null
   try {
-    data.value = await api.history(area.value, days.value)
+    const d = await api.history(area.value, days.value)
+    if (mine === seq) data.value = d
   } catch (e) {
-    error.value = String(e)
+    if (mine === seq) error.value = String(e)
   } finally {
-    loading.value = false
+    if (mine === seq) loading.value = false
   }
 }
 watch([area, days], load, { immediate: true })

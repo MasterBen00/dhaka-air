@@ -7,8 +7,9 @@ import { aqiColor, catColor } from '../lib/ui'
 
 const props = defineProps<{ hour: Hour; station: StationReading | null }>()
 
-const cat = computed(() => aqiCategory(props.hour.aqi ?? 0))
-const color = computed(() => catColor(cat.value.id))
+// A missing AQI must not read as "Good": no category, neutral colour.
+const cat = computed(() => (props.hour.aqi == null ? null : aqiCategory(props.hour.aqi)))
+const color = computed(() => (cat.value ? catColor(cat.value.id) : 'var(--c-faint)'))
 const main = computed(() =>
   mainPollutant({
     pm25: props.hour.aqi_pm25,
@@ -49,7 +50,7 @@ const scalePos = computed(() => Math.min(100, ((props.hour.aqi ?? 0) / 350) * 10
     <div class="relative mt-4 flex flex-wrap items-end gap-x-5 gap-y-2">
       <span class="num text-[5.5rem] leading-[0.85] font-semibold tracking-tighter sm:text-[7rem]" :style="{ color }">{{ num(hour.aqi) }}</span>
       <div class="pb-2">
-        <p class="font-display text-2xl leading-tight font-semibold sm:text-3xl">{{ t(`cat.${cat.id}` as I18nKey) }}</p>
+        <p class="font-display text-2xl leading-tight font-semibold sm:text-3xl">{{ cat ? t(`cat.${cat.id}` as I18nKey) : '—' }}</p>
         <p class="num mt-1 text-sm text-muted">PM2.5 {{ num(hour.pm25, 1) }} µg/m³</p>
       </div>
     </div>
@@ -65,6 +66,7 @@ const scalePos = computed(() => Math.min(100, ((props.hour.aqi ?? 0) / 350) * 10
         <span class="flex-[50]" style="background: var(--aqi-hazardous)" />
       </div>
       <span
+        v-if="hour.aqi != null"
         class="absolute -top-1 size-4 -translate-x-1/2 rounded-full border-[3px] border-ink bg-fg shadow"
         :style="{ left: `${scalePos}%` }"
         aria-hidden="true"
@@ -74,7 +76,7 @@ const scalePos = computed(() => Math.min(100, ((props.hour.aqi ?? 0) / 350) * 10
       </div>
     </div>
 
-    <p class="relative mt-4 text-[0.95rem] leading-relaxed text-fg/90">{{ t(`health.${cat.id}` as I18nKey) }}</p>
+    <p v-if="cat" class="relative mt-4 text-[0.95rem] leading-relaxed text-fg/90">{{ t(`health.${cat.id}` as I18nKey) }}</p>
 
     <div class="relative mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6">
       <div
