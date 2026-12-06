@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bestWindows, extremes, ramp, scoreHour, verdictFor, type ScoredHour } from '../shared/ride'
+import { bestWindows, extremes, planWindows, ramp, scoreHour, verdictFor, type ScoredHour } from '../shared/ride'
 import { addHours } from '../shared/time'
 import { hour } from './helpers'
 
@@ -153,5 +153,35 @@ describe('extremes', () => {
     expect(best?.ts).toBe('2026-11-23T09:00')
     expect(worst?.ts).toBe('2026-11-23T11:00')
     expect(extremes([])).toEqual({ best: null, worst: null })
+  })
+})
+
+describe('planWindows', () => {
+  const a = '2026-11-23T10:00'
+  const b = '2026-11-23T11:00'
+  const c = '2026-11-23T12:00'
+  const samples = [
+    { ts: a, ride: scoreHour(hour({ precip: 4 })) },
+    { ts: b, ride: scoreHour(hour({ feels: 38 })) },
+    { ts: c, ride: scoreHour(hour()) },
+  ]
+
+  it('ranks exact-duration windows by the portion of each forecast hour they use', () => {
+    const [best] = planWindows(samples, '2026-11-23T10:37', '2026-11-23T12:11', 40)
+    expect(best.start).toBe('2026-11-23T11:31')
+    expect(best.endExclusive).toBe('2026-11-23T12:11')
+    expect(best.avg).toBe(91)
+    expect(best.drivers).toEqual([{ id: 'heat', penalty: 8.7 }])
+  })
+
+  it('does not bridge missing forecast hours or offer rides longer than availability', () => {
+    expect(planWindows([samples[0], samples[2]], a, '2026-11-23T13:00', 90)).toEqual([])
+    expect(planWindows(samples, a, b, 90)).toEqual([])
+  })
+
+  it('allows a planned ride during explicitly requested quiet hours', () => {
+    const night = '2026-11-23T23:00'
+    const [best] = planWindows([{ ts: night, ride: scoreHour(hour({ is_day: 0 })) }], night, '2026-11-24T00:00', 60)
+    expect(best.drivers[0]).toEqual({ id: 'night', penalty: 6 })
   })
 })

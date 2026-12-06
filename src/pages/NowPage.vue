@@ -49,7 +49,7 @@ onMounted(() => loadDashboard())
     </section>
 
     <div class="grid gap-4 sm:gap-5 lg:grid-cols-2">
-      <WindowsCard class="rise [animation-delay:160ms]" :windows="windows" :today="dashboard.now.slice(0, 10)" />
+      <WindowsCard class="rise [animation-delay:160ms]" :windows="windows" :forecast="upcoming" :today="dashboard.now.slice(0, 10)" />
       <WeatherCard class="rise [animation-delay:200ms]" :hour="current" :sun="sunToday" />
     </div>
 

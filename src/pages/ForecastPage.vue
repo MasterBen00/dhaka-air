@@ -5,7 +5,7 @@ import { isTypicalRush, SATURDAY_RUSH, WEEKDAY_RUSH } from '../../shared/rush'
 import HourlyChart from '../components/HourlyChart.vue'
 import StateBlock from '../components/StateBlock.vue'
 import WeatherIcon from '../components/WeatherIcon.vue'
-import { digits, fmtDate, fmtHour, fmtWeekday, num, t, type I18nKey } from '../lib/i18n'
+import { ago, digits, fmtDate, fmtHour, fmtWeekday, num, t, type I18nKey } from '../lib/i18n'
 import { dashboard, hourExtremes, loadDashboard, loadError, loading, upcoming } from '../lib/store'
 import { aqiColor, areaName, scoreColor } from '../lib/ui'
 
@@ -15,6 +15,7 @@ const byTs = computed(() => new Map(upcoming.value.map((h) => [h.ts, h])))
 const best = computed(() => (hourExtremes.value.best ? byTs.value.get(hourExtremes.value.best.ts) : null))
 const worst = computed(() => (hourExtremes.value.worst ? byTs.value.get(hourExtremes.value.worst.ts) : null))
 const band = (b: { from: number; to: number }) => `${digits(String(b.from).padStart(2, '0'))}–${digits(String(b.to).padStart(2, '0'))}`
+const quantity = (value: number | null, unit: string) => value === null ? num(null) : `${num(value)}${unit}`
 </script>
 
 <template>
@@ -23,7 +24,10 @@ const band = (b: { from: number; to: number }) => `${digits(String(b.from).padSt
   <div v-else class="space-y-4 sm:space-y-5">
     <div class="rise">
       <h1 class="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{{ t('nav.forecast') }} <span class="text-gradient">· {{ areaName(dashboard.area) }}</span></h1>
-      <p class="mt-1 text-sm text-muted">{{ t('next48') }} · {{ t('modelled') }}</p>
+      <p class="mt-1 text-sm text-muted">
+        {{ t('next48') }} · {{ t('modelled') }}
+        <template v-if="dashboard.updatedAt !== null"> · {{ t('updated') }} {{ ago(dashboard.updatedAt) }}</template>
+      </p>
     </div>
 
     <section class="card rise p-5 sm:p-7">
@@ -45,7 +49,7 @@ const band = (b: { from: number; to: number }) => `${digits(String(b.from).padSt
             </div>
           </div>
           <p class="num mt-3 text-xs text-muted">
-            AQI {{ num(m.h.aqi) }} · PM2.5 {{ num(m.h.pm25, 1) }} · {{ num(m.h.temp) }}° · {{ t('rain') }} {{ num(m.h.pprob) }}%
+            AQI {{ num(m.h.aqi) }} · PM2.5 {{ num(m.h.pm25, 1) }} · {{ quantity(m.h.temp, '°') }} · {{ t('rain') }} {{ quantity(m.h.pprob, '%') }}
           </p>
         </template>
       </section>
@@ -75,16 +79,16 @@ const band = (b: { from: number; to: number }) => `${digits(String(b.from).padSt
                   <span class="font-semibold">{{ fmtHour(h.ts) }}</span>
                   <span v-if="isTypicalRush(h.ts)" class="ml-2 inline-block size-1.5 rounded-full bg-faint align-middle" :title="t('rushOverlap')" />
                 </td>
-                <td class="num px-2 py-2.5">
+                <td class="num px-2 py-2.5" :title="h.aqi === null ? t('forecastMissing') : t(`cat.${aqiCategory(h.aqi).id}` as I18nKey)">
                   <span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full" :style="{ background: aqiColor(h.aqi) }" />{{ num(h.aqi) }}</span>
                 </td>
                 <td class="num px-2 py-2.5 text-muted">{{ num(h.pm25, 1) }}</td>
                 <td class="px-2 py-2.5">
-                  <span class="inline-flex items-center gap-1.5"><WeatherIcon :code="h.wcode" :day="h.is_day !== 0" class="size-5" /><span class="num">{{ num(h.temp) }}°</span><span class="num text-xs text-faint">({{ num(h.feels) }}°)</span></span>
+                  <span class="inline-flex items-center gap-1.5"><WeatherIcon :code="h.wcode" :day="h.is_day !== 0" class="size-5" /><span class="num">{{ quantity(h.temp, '°') }}</span><span v-if="h.feels !== null" class="num text-xs text-faint">({{ quantity(h.feels, '°') }})</span></span>
                 </td>
-                <td class="num px-2 py-2.5 text-muted">{{ num(h.pprob) }}% <span class="text-xs text-faint">{{ num(h.precip ?? 0, 1) }}</span></td>
+                <td class="num px-2 py-2.5 text-muted">{{ quantity(h.pprob, '%') }} <span class="text-xs text-faint">{{ num(h.precip, 1) }}</span></td>
                 <td class="num px-2 py-2.5 text-muted">{{ num(h.gust) }}</td>
-                <td class="num px-4 py-2.5 text-right font-semibold sm:px-6" :style="{ color: scoreColor(h.ride.score) }" :title="t(`cat.${aqiCategory(h.aqi ?? 0).id}` as I18nKey)">
+                <td class="num px-4 py-2.5 text-right font-semibold sm:px-6" :style="{ color: scoreColor(h.ride.score) }" :title="t(`verdict.${h.ride.verdict}` as I18nKey)">
                   {{ num(h.ride.score) }}
                 </td>
               </tr>
@@ -92,7 +96,7 @@ const band = (b: { from: number; to: number }) => `${digits(String(b.from).padSt
           </tbody>
         </table>
       </div>
-      <p class="border-t border-line px-4 py-2.5 text-xs text-faint sm:px-6">PM2.5 µg/m³ · {{ t('rain') }} %, mm · {{ t('wind') }}: {{ t('gusts') }} km/h</p>
+      <p class="border-t border-line px-4 py-2.5 text-xs text-faint sm:px-6">PM2.5 µg/m³ · {{ t('rain') }} %, mm · {{ t('wind') }}: {{ t('gusts') }} km/h · {{ t('forecastMissing') }}</p>
     </section>
 
     <section class="card rise p-5 sm:p-7">

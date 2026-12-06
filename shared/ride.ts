@@ -7,6 +7,7 @@
  * shown on the About page exactly as computed here. Pure functions, unit-tested.
  */
 import { pm25ToAqi } from './aqi'
+import { addMinutes } from './time'
 import type { Hour } from './types'
 
 export type FactorId = 'air' | 'rain' | 'heat' | 'wind' | 'visibility' | 'uv' | 'night'
@@ -137,6 +138,7 @@ export interface RideWindow {
   start: string
   /** Last hour included (the window ends at end + 1 h). */
   end: string
+  endExclusive: string
   hours: number
   avg: number
   min: number
@@ -148,17 +150,13 @@ export interface WindowOptions {
   count?: number
   minHours?: number
   maxHours?: number
+  intervalMinutes?: number
   /** Local hours never suggested (late night): [from, to) wrapping midnight. */
   quietFrom?: number
   quietTo?: number
 }
 
 const hourOf = (ts: string) => Number(ts.slice(11, 13))
-const nextTs = (ts: string) => {
-  const d = new Date(`${ts}:00Z`)
-  d.setUTCHours(d.getUTCHours() + 1)
-  return d.toISOString().slice(0, 16)
-}
 
 /**
  * Best riding windows: the highest-scoring non-overlapping runs of consecutive hours,
@@ -167,24 +165,29 @@ const nextTs = (ts: string) => {
  * that are nearly as good (within 5 points of the seed's average).
  */
 export function bestWindows(hours: ScoredHour[], opts: WindowOptions = {}): RideWindow[] {
-  const { count = 3, minHours = 2, maxHours = 4, quietFrom = 23, quietTo = 5 } = opts
+  const { count = 3, minHours = 2, maxHours = 4, quietFrom = 23, quietTo = 5, intervalMinutes = 60 } = opts
+  const minSlots = Math.round(minHours * 60 / intervalMinutes)
+  const maxSlots = Math.round(maxHours * 60 / intervalMinutes)
   const quiet = (ts: string) => {
     const h = hourOf(ts)
     return quietFrom > quietTo ? h >= quietFrom || h < quietTo : h >= quietFrom && h < quietTo
   }
   const ok = hours.map((h) => !quiet(h.ts))
-  const contiguous = (i: number) => i > 0 && nextTs(hours[i - 1].ts) === hours[i].ts
+  const contiguous = hours.map((h, i) => i > 0 && addMinutes(hours[i - 1].ts, intervalMinutes) === h.ts)
 
   // All candidate seeds.
   const seeds: { i: number; avg: number }[] = []
-  for (let i = 0; i + minHours <= hours.length; i++) {
-    let valid = true
-    let sum = 0
-    for (let k = i; k < i + minHours; k++) {
-      if (!ok[k] || (k > i && !contiguous(k))) valid = false
-      sum += hours[k].score
+  let runStart = 0
+  const sums = [0]
+  for (const [i, sample] of hours.entries()) {
+    sums.push(sums[i] + sample.score)
+    if (!ok[i]) {
+      runStart = i + 1
+      continue
     }
-    if (valid) seeds.push({ i, avg: sum / minHours })
+    if (!contiguous[i]) runStart = i
+    const start = i + 1 - minSlots
+    if (start >= runStart) seeds.push({ i: start, avg: (sums[i + 1] - sums[start]) / minSlots })
   }
   seeds.sort((a, b) => b.avg - a.avg || a.i - b.i)
 
@@ -193,14 +196,14 @@ export function bestWindows(hours: ScoredHour[], opts: WindowOptions = {}): Ride
   for (const s of seeds) {
     if (picked.length >= count) break
     let a = s.i
-    let b = s.i + minHours - 1
+    let b = s.i + minSlots - 1
     let free = true
     for (let k = a; k <= b; k++) if (taken[k]) free = false
     if (!free) continue
     const good = (k: number) => k >= 0 && k < hours.length && ok[k] && !taken[k] && hours[k].score >= s.avg - 5
-    while (b - a + 1 < maxHours) {
-      const right = good(b + 1) && contiguous(b + 1) ? hours[b + 1].score : -1
-      const left = good(a - 1) && contiguous(a) ? hours[a - 1].score : -1
+    while (b - a + 1 < maxSlots) {
+      const right = good(b + 1) && contiguous[b + 1] ? hours[b + 1].score : -1
+      const left = good(a - 1) && contiguous[a] ? hours[a - 1].score : -1
       if (right < 0 && left < 0) break
       if (right >= left) b++
       else a--
@@ -215,12 +218,49 @@ export function bestWindows(hours: ScoredHour[], opts: WindowOptions = {}): Ride
     return {
       start: hours[a].ts,
       end: hours[b].ts,
-      hours: slice.length,
+      endExclusive: addMinutes(hours[b].ts, intervalMinutes),
+      hours: slice.length * intervalMinutes / 60,
       avg: Math.round(scores.reduce((s, x) => s + x, 0) / slice.length),
       min: Math.min(...scores),
       mask: slice.some((h) => h.mask),
     }
   })
+}
+
+interface RideForecastHour {
+  ts: string
+  ride: RideScore
+}
+
+export function windowDrivers(window: RideWindow, forecast: RideForecastHour[]) {
+  const from = Date.parse(`${window.start}:00Z`)
+  const to = Date.parse(`${window.endExclusive}:00Z`)
+  const totals = new Map<FactorId, number>()
+  for (const { ts, ride } of forecast) {
+    const hourStart = Date.parse(`${ts}:00Z`)
+    const covered = Math.min(to, hourStart + 3_600_000) - Math.max(from, hourStart)
+    if (covered <= 0) continue
+    for (const { id, penalty } of ride.factors) {
+      totals.set(id, (totals.get(id) ?? 0) + penalty * covered / (to - from))
+    }
+  }
+  return [...totals].map(([id, penalty]) => ({ id, penalty: round1(penalty) }))
+    .filter(({ penalty }) => penalty > 0)
+    .sort((a, b) => b.penalty - a.penalty)
+}
+
+export function planWindows(forecast: RideForecastHour[], from: string, to: string, minutes: number) {
+  if (!Number.isSafeInteger(minutes) || minutes < 1 || from >= to) return []
+  const slots = forecast.flatMap(({ ts, ride }) => {
+    const start = Date.parse(`${ts}:00Z`)
+    return Array.from({ length: 60 }, (_, i) => new Date(start + i * 60_000).toISOString().slice(0, 16))
+      .filter((slot) => slot >= from && slot < to)
+      .map((slot) => ({ ts: slot, score: ride.score, mask: ride.mask }))
+  })
+  const windows = bestWindows(slots, {
+    minHours: minutes / 60, maxHours: minutes / 60, intervalMinutes: 1, quietFrom: 0, quietTo: 0,
+  })
+  return windows.map((window) => ({ ...window, drivers: windowDrivers(window, forecast) }))
 }
 
 /** Best and worst single hours (ties go to the earliest). */
