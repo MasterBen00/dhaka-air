@@ -38,7 +38,7 @@ const scalePos = computed(() => Math.min(100, ((props.hour.aqi ?? 0) / 350) * 10
     />
     <div class="relative flex flex-wrap items-start justify-between gap-2">
       <div>
-        <p class="eyebrow">{{ t('usAqi') }}</p>
+        <p class="eyebrow">{{ t('usAqi') }} <span v-if="main === 'pm25' || main === 'pm10'">· {{ t('pmWindow') }}</span></p>
         <p class="mt-1 text-xs text-faint">{{ t('modelled') }}</p>
       </div>
       <span class="chip whitespace-nowrap !text-fg" :style="{ borderColor: `color-mix(in oklab, ${color} 50%, transparent)` }">
