@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { aqiCategory } from '../../shared/aqi'
 import { isTypicalRush, SATURDAY_RUSH, WEEKDAY_RUSH } from '../../shared/rush'
 import HourlyChart from '../components/HourlyChart.vue'
@@ -11,6 +11,8 @@ import { aqiColor, areaName, scoreColor } from '../lib/ui'
 
 onMounted(() => loadDashboard())
 
+const daylightOnly = ref(false)
+const tableHours = computed(() => daylightOnly.value ? upcoming.value.filter(hour => hour.is_day === 1) : upcoming.value)
 const byTs = computed(() => new Map(upcoming.value.map((h) => [h.ts, h])))
 const best = computed(() => (hourExtremes.value.best ? byTs.value.get(hourExtremes.value.best.ts) : null))
 const worst = computed(() => (hourExtremes.value.worst ? byTs.value.get(hourExtremes.value.worst.ts) : null))
@@ -56,7 +58,12 @@ const quantity = (value: number | null, unit: string) => value === null ? num(nu
     </div>
 
     <section class="card rise overflow-hidden">
-      <div class="scroll-thin max-h-[32rem] overflow-auto">
+      <label class="flex items-center gap-2 border-b border-line px-4 py-3 text-sm sm:px-6">
+        <input v-model="daylightOnly" type="checkbox" />
+        {{ t('daylightOnly') }}
+      </label>
+      <p v-if="!tableHours.length" class="px-4 py-5 text-sm text-muted sm:px-6" role="status">{{ t('noDaylightHours') }}</p>
+      <div v-else class="scroll-thin max-h-[32rem] overflow-auto">
         <table class="w-full min-w-[40rem] text-sm">
           <thead class="sticky top-0 z-10 bg-surface text-left">
             <tr class="font-mono text-[0.625rem] tracking-wider text-muted uppercase">
@@ -70,8 +77,8 @@ const quantity = (value: number | null, unit: string) => value === null ? num(nu
             </tr>
           </thead>
           <tbody class="divide-y divide-line border-t border-line">
-            <template v-for="h in upcoming" :key="h.ts">
-              <tr v-if="h.ts.endsWith('T00:00')" class="bg-surface-2/60">
+            <template v-for="(h, index) in tableHours" :key="h.ts">
+              <tr v-if="h.ts.slice(0, 10) !== tableHours[index - 1]?.ts.slice(0, 10)" class="bg-surface-2/60">
                 <td colspan="7" class="px-4 py-1.5 text-xs font-semibold text-muted sm:px-6">{{ fmtDate(h.ts) }}</td>
               </tr>
               <tr :class="h.is_day === 0 ? 'bg-surface-2/30' : ''">

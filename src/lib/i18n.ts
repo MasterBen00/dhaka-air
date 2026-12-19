@@ -44,6 +44,8 @@ const en = {
   modelled: 'Modelled data, not street-level sensors',
   modelledLong:
     'Air quality comes from the global CAMS atmospheric model via Open-Meteo. The model grid is coarse (kilometres, not streets), so nearby neighbourhoods get the same or very similar values. Treat it as a city-wide picture, not a reading from your street.',
+  daylightOnly: 'Show daylight hours only',
+  noDaylightHours: 'No daylight hours in this forecast.',
   usAqi: 'US AQI',
   mainPollutant: 'Main pollutant',
   pollutants: 'Pollutants',
@@ -206,6 +208,8 @@ const bn: Partial<Record<Key, string>> = {
   mainPollutant: 'প্রধান দূষক',
   pollutants: 'দূষক',
   pmWindow: 'পিএম · ২৪ ঘণ্টার গড়',
+  daylightOnly: 'শুধু দিনের আলোর সময় দেখান',
+  noDaylightHours: 'এই পূর্বাভাসে দিনের আলোর কোনো সময় নেই।',
   aqiNote: 'Open-Meteo-র US AQI (PM-এর জন্য ২৪ ঘণ্টার গড়)',
   'cat.good': 'ভালো',
   'cat.moderate': 'মাঝারি',
