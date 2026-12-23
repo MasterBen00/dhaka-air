@@ -17,6 +17,7 @@ import {
 } from './db'
 import { ingest } from './ingest'
 import { freshStation } from './lib/station'
+import { sendMorning } from './morning'
 
 type AppEnv = { Bindings: Env }
 const app = new Hono<AppEnv>()
@@ -150,7 +151,10 @@ export default {
   fetch: app.fetch,
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(
-      ingest(env).then((r) => (r.errors.length ? console.error : console.log)('ingest', JSON.stringify(r))),
+      ingest(env).then(async (r) => {
+        ;(r.errors.length ? console.error : console.log)('ingest', JSON.stringify(r))
+        await sendMorning(env, r.fresh)
+      }),
     )
   },
 } satisfies ExportedHandler<Env>

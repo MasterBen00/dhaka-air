@@ -67,6 +67,8 @@ export interface IngestResult {
   rows: number
   backfilled: string[]
   station: boolean
+  /** Air quality and weather both arrived in this run. */
+  fresh: boolean
   errors: string[]
   ms: number
 }
@@ -190,7 +192,7 @@ export async function ingest(env: Env, opts: { backfill?: boolean } = {}): Promi
 
   if (aqOk || wxOk) await setMeta(db, 'last_ingest', String(started))
   await setMeta(db, 'last_run', JSON.stringify({ at: started, rows, errors }))
-  return { rows, backfilled, station, errors, ms: Date.now() - started }
+  return { rows, backfilled, station, fresh: aqOk && wxOk, errors, ms: Date.now() - started }
 }
 
 async function fetchStation(env: Env): Promise<boolean> {

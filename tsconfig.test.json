@@ -10,5 +10,7 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["test/**/*.ts", "worker/lib/**/*.ts", "shared/**/*.ts"]
+  "include": ["test/**/*.ts", "worker/lib/**/*.ts", "shared/**/*.ts"],
+  // Tests that import Worker modules (and so need the Workers types) are checked by tsconfig.test-worker.json.
+  "exclude": ["test/morning-send.test.ts", "test/fake-d1.ts"]
 }

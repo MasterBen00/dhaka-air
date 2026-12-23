@@ -34,11 +34,14 @@
   ],
 
   "vars": {
+    // Dhaka hour (0-23) for the optional morning Telegram message; 7 if unset.
+    // "MORNING_HOUR": "7",
     "PUBLIC_URL": "https://air.baniamin.com"
   },
 
   // Optional secret (never in this file): WAQI_TOKEN, for the measured US Embassy
   // station reading. Locally it comes from .dev.vars (see .dev.vars.example).
+  // Optional secrets: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, for the owner's morning message.
 
   "routes": [{ "pattern": "air.baniamin.com", "custom_domain": true }]
 }

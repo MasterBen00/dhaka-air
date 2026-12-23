@@ -1,3 +1,7 @@
 # Optional. A free WAQI token (https://aqicn.org/data-platform/token/) adds the
 # measured US Embassy Dhaka station reading next to the modelled data.
 # WAQI_TOKEN=your-token
+
+# Optional. Both set = a morning ride message to you on Telegram, sent by the hourly cron.
+# TELEGRAM_BOT_TOKEN=123456:ABC...
+# TELEGRAM_CHAT_ID=123456789

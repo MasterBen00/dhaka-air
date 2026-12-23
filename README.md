@@ -102,11 +102,24 @@ pollutant), [`test/openmeteo.test.ts`](test/openmeteo.test.ts) (URLs, parsing, t
 
 ```
 shared/    areas, AQI categories, ride score + windows, rush guide, time helpers, API types
-worker/    index.ts (Hono API + cron), ingest.ts, db.ts, lib/openmeteo.ts
+worker/    index.ts (Hono API + cron), ingest.ts, morning.ts, db.ts, lib/openmeteo.ts
 src/       Vue app: pages/ (Now, Forecast, History, Areas, About), components/, lib/ (i18n, store)
 migrations/0001_init.sql
 test/      vitest unit tests
 ```
+
+## Morning Telegram message (optional)
+
+With the `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` secrets set, the hourly cron sends the owner one
+message a day: the ride score for the current hour in Dhaka and the best window left today. Without
+both secrets nothing is sent.
+
+- It goes out on the first run from 07:00 (so about 07:10). To change the hour, uncomment `MORNING_HOUR`
+  (0–23) in `wrangler.jsonc`. After four hours it waits for the next day.
+- It is only sent when that run fetched both air quality and weather.
+- The day is claimed in the `meta` table before sending, so it's sent at most once. If Telegram refuses the
+  message, the next hourly run tries again. If Telegram doesn't answer, the message may have arrived,
+  so it isn't repeated that day.
 
 ## Local development
 
@@ -164,6 +177,11 @@ Optional: copy `.dev.vars.example` to `.dev.vars` and set `WAQI_TOKEN` to show t
    the DNS record and certificate on deploy (the zone must be on the same Cloudflare account).
 6. **Optional secret** – `npx wrangler secret put WAQI_TOKEN` (free token from
    https://aqicn.org/data-platform/token/).
+7. **Optional morning message** –
+   ```bash
+   npx wrangler secret put TELEGRAM_BOT_TOKEN    # from @BotFather
+   npx wrangler secret put TELEGRAM_CHAT_ID      # message your bot, then open https://api.telegram.org/bot<token>/getUpdates → chat.id
+   ```
 
 ## Credits
 
