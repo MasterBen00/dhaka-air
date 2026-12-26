@@ -188,3 +188,7 @@ Optional: copy `.dev.vars.example` to `.dev.vars` and set `WAQI_TOKEN` to show t
 Made by [Baniamin Shams](https://baniamin.com). Weather and air-quality data by
 [Open-Meteo.com](https://open-meteo.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/);
 contains modified Copernicus Atmosphere Monitoring Service information. Map © OpenStreetMap contributors.
+
+## Licence
+
+The code is open source under the [MIT licence](LICENSE). The air quality and weather data keep the terms of their sources.
